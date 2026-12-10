@@ -156,6 +156,18 @@ bool FrameViewAnalyzer::analyze(const std::filesystem::path& csvPath,
     for (const Sample& s : intervals) sum += s.val;
     outMetrics.avgFrameMs = sum / static_cast<double>(intervals.size());
 
+    // Longest interval, and hitches: intervals more than twice the longest of
+    // the WINDOW valid ones before them. Compared with the longest, not the
+    // median: with flip metering off, MFG frames flip in bursts, so most
+    // intervals are tiny and only one per render frame is a real gap.
+    for (size_t i = 0; i < intervals.size(); ++i) {
+        outMetrics.maxIntervalMs = (std::max)(outMetrics.maxIntervalMs, intervals[i].val);
+        if (i < WINDOW) continue;
+        double prevMax = 0.0;
+        for (size_t k = i - WINDOW; k < i; ++k) prevMax = (std::max)(prevMax, intervals[k].val);
+        if (prevMax > 0.0 && intervals[i].val > 2.0 * prevMax) ++outMetrics.hitches;
+    }
+
     // pacing_50: slide a WINDOW-frame window one frame at a time (a hitch is
     // therefore seen by up to WINDOW windows — intentional weighting). In each
     // window, fit a line to the valid samples (so slow drift — load ramps, GPU
