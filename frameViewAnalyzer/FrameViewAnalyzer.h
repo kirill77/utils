@@ -13,7 +13,7 @@ struct FrameViewMetrics {
                                              // minus present-to-render-complete = RSync's time-in-queue. Valid
                                              // only when hasTimeInQueue is true (can be legitimately ~0).
     bool hasTimeInQueue = false;             // true when both source columns were present and computed a mean
-    double maxIntervalMs = 0.0;              // longest MsBetweenDisplayChange
+    double max16IntervalsAvgMs = 0.0;        // mean of the 16 longest MsBetweenDisplayChange
     size_t hitches = 0;                      // intervals more than twice the longest of the 16 before them
     size_t analyzedFrames = 0;               // number of frames analyzed (after skipping warmup + outlier reject)
     size_t droppedOutliers = 0;              // intervals discarded as FrameView garbage (> absolute ceiling)

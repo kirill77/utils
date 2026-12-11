@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <vector>
 
 static const char* const COLUMN_NAME = "MsBetweenDisplayChange";
@@ -156,13 +157,22 @@ bool FrameViewAnalyzer::analyze(const std::filesystem::path& csvPath,
     for (const Sample& s : intervals) sum += s.val;
     outMetrics.avgFrameMs = sum / static_cast<double>(intervals.size());
 
-    // Longest interval, and hitches: intervals more than twice the longest of
-    // the WINDOW valid ones before them. Compared with the longest, not the
-    // median: with flip metering off, MFG frames flip in bursts, so most
-    // intervals are tiny and only one per render frame is a real gap.
-    for (size_t i = 0; i < intervals.size(); ++i) {
-        outMetrics.maxIntervalMs = (std::max)(outMetrics.maxIntervalMs, intervals[i].val);
-        if (i < WINDOW) continue;
+    // Mean of the WINDOW longest intervals: less noisy than the single longest.
+    {
+        std::vector<double> vals;
+        vals.reserve(intervals.size());
+        for (const Sample& s : intervals) vals.push_back(s.val);
+        std::partial_sort(vals.begin(), vals.begin() + WINDOW, vals.end(), std::greater<double>());
+        double top = 0.0;
+        for (size_t i = 0; i < WINDOW; ++i) top += vals[i];
+        outMetrics.max16IntervalsAvgMs = top / static_cast<double>(WINDOW);
+    }
+
+    // Hitches: intervals more than twice the longest of the WINDOW valid ones
+    // before them. Compared with the longest, not the median: with flip
+    // metering off, MFG frames flip in bursts, so most intervals are tiny and
+    // only one per render frame is a real gap.
+    for (size_t i = WINDOW; i < intervals.size(); ++i) {
         double prevMax = 0.0;
         for (size_t k = i - WINDOW; k < i; ++k) prevMax = (std::max)(prevMax, intervals[k].val);
         if (prevMax > 0.0 && intervals[i].val > 2.0 * prevMax) ++outMetrics.hitches;
